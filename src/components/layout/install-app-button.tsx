@@ -1,4 +1,4 @@
-import { Download, Share2, Smartphone } from 'lucide-react'
+import { Download, Share2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ function useInstallAction() {
       setShowGuide(true)
       return
     }
+
     const accepted = await install()
     if (accepted) {
       toast.success('SIMSKUL sedang dipasang', {
@@ -23,7 +24,13 @@ function useInstallAction() {
     }
   }
 
-  return { isInstalled, isIOS, showGuide, setShowGuide, handleClick }
+  return {
+    isInstalled,
+    isIOS,
+    showGuide,
+    setShowGuide,
+    handleClick,
+  }
 }
 
 function InstallGuideDialog({
@@ -40,17 +47,10 @@ function InstallGuideDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Pasang SIMSKUL di perangkat Anda"
-      description="Aplikasi dipasang langsung dari browser, tanpa unduh file APK."
+      description="Ikuti langkah berikut untuk menambahkan SIMSKUL ke layar utama perangkat Anda."
       size="sm"
       footer={<Button onClick={() => onOpenChange(false)}>Mengerti</Button>}
     >
-      <div className="flex items-start gap-3 rounded-xl border border-primary/15 bg-primary/5 p-3 text-sm text-foreground">
-        <Smartphone className="mt-0.5 size-4 shrink-0 text-primary" />
-        <p className="leading-relaxed">
-          Pastikan halaman dibuka lewat <strong>HTTPS</strong>. Buka kembali setelah online agar
-          tombol install otomatis muncul.
-        </p>
-      </div>
       <ol className="mt-4 space-y-3 text-sm text-muted-foreground">
         {isIOS ? (
           <>
@@ -75,7 +75,13 @@ function InstallGuideDialog({
 
 /** Item "Download Aplikasi" di daftar Menu Utama sidebar. */
 export function InstallAppMenuItem() {
-  const { isInstalled, isIOS, showGuide, setShowGuide, handleClick } = useInstallAction()
+  const {
+    isInstalled,
+    isIOS,
+    showGuide,
+    setShowGuide,
+    handleClick,
+  } = useInstallAction()
 
   if (isInstalled) return null
 
@@ -104,7 +110,13 @@ export function InstallAppMenuItem() {
 
 /** Tombol ringkas untuk header (opsional). */
 export function InstallAppButton() {
-  const { isInstalled, isIOS, showGuide, setShowGuide, handleClick } = useInstallAction()
+  const {
+    isInstalled,
+    isIOS,
+    showGuide,
+    setShowGuide,
+    handleClick,
+  } = useInstallAction()
 
   if (isInstalled) return null
 
@@ -127,7 +139,13 @@ export function InstallAppButton() {
 
 /** Banner penuh di bawah header (opsional). */
 export function InstallAppBanner() {
-  const { isInstalled, isIOS, showGuide, setShowGuide, handleClick } = useInstallAction()
+  const {
+    isInstalled,
+    isIOS,
+    showGuide,
+    setShowGuide,
+    handleClick,
+  } = useInstallAction()
 
   if (isInstalled) return null
 

@@ -1,6 +1,6 @@
 # SIMSKUL
 
-**Sistem Informasi Manajemen Eskul** — aplikasi web fullstack untuk mengelola ekstrakurikuler sekolah: presensi, nilai, dokumentasi, surat izin kegiatan, kalender kegiatan, prestasi, data anggota, laporan, profil & keamanan akun, serta manajemen data eskul.
+**Sistem Informasi Manajemen Eskul** — aplikasi web fullstack untuk mengelola ekstrakurikuler sekolah: presensi, nilai, dokumentasi, surat izin kegiatan, kalender kegiatan, prestasi, data anggota, laporan, peringatan dini kehadiran, profil & keamanan akun, serta manajemen data eskul.
 
 Data disimpan di **PostgreSQL** (bukan lagi localStorage). Backend berupa server HTTP Node.js yang menyajikan API JSON sekaligus hasil build frontend (folder `dist/`).
 
@@ -51,6 +51,41 @@ npm run build    # type-check + build frontend ke dist/
 npm run start    # server Node menyajikan API + dist pada :3001
 ```
 
+## Preview di HP lewat GitHub Pages
+
+Kalau tujuanmu baru **melihat tampilan di HP sebelum hosting sungguhan**, repo ini punya mode demo statis di GitHub Pages. Data contoh dimuat langsung di browser, jadi tidak perlu server atau PostgreSQL.
+
+1. Buka **Settings → Pages** repo ini:  
+   <https://github.com/Rizkimaulan07/simskul-react/settings/pages>  
+   Pada **Source**, pilih **GitHub Actions**, lalu **Save**.
+2. Buka tab **Actions → Deploy demo ke GitHub Pages → Run workflow**:  
+   <https://github.com/Rizkimaulan07/simskul-react/actions/workflows/demo-pages.yml>
+3. Setelah selesai, buka di HP:  
+   <https://rizkimaulan07.github.io/simskul-react/>
+
+Login cepat di mode demo:
+
+- Admin: `admin@simskul.sch.id` / `admin123`
+- Pelatih: `budi@simskul.sch.id` / `simskul123`
+- Ketua: `rani@simskul.sch.id` / `simskul123`
+- Wakasek: `wakasek@simskul.sch.id` / `simskul123`
+
+Jika workflow pertama selesai dengan pesan “GitHub Pages belum aktif”, aktifkan dulu Settings → Pages seperti langkah 1, lalu buka Actions → **Deploy demo ke GitHub Pages** → **Run workflow** sekali lagi.
+
+Perubahan pada mode demo **tidak tersimpan permanen** dan tidak masuk ke database. Untuk aplikasi sungguhan dengan login, presensi, dan data bersama, gunakan deploy Render + Neon di bawah.
+
+## Deploy gratis
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Rizkimaulan07/simskul-react)
+
+Panduan langkah demi langkah tersedia di **[DEPLOY.md](DEPLOY.md)**. Ringkasnya:
+
+1. Buat database PostgreSQL gratis di **Neon** (region Singapore).
+2. Deploy repository ini ke **Render** memakai Blueprint [`render.yaml`](render.yaml) — plan Free, tanpa kartu kredit. Tombol di atas langsung membuka alur deploy-nya.
+3. Isi `DATABASE_URL` serta kata sandi admin/demo, lalu buka URL `*.onrender.com`.
+
+Tersedia juga [`Dockerfile`](Dockerfile) untuk host gratis berbasis Docker seperti Koyeb atau Hugging Face Spaces.
+
 Perintah lain:
 
 ```bash
@@ -95,6 +130,7 @@ Sistem memakai **empat peran**: `admin`, `pelatih`, `ketua`, `wakasek`.
 - Mengisi nilai eskul (keaktifan 40%, sikap 30%, keterampilan 30%) serta catatan evaluasi.
 - Mengajukan surat izin kegiatan sekaligus melengkapi isi suratnya.
 - Melihat kalender kegiatan eskul, mencatat prestasi, dan memperbarui profil/kata sandi.
+- Memantau **peringatan dini kehadiran** anggota di dashboard (alpa beruntun, kehadiran rendah, atau tidak aktif).
 
 **Ketua Eskul**
 - Melihat dashboard, sesi, anggota, dokumentasi, dan surat izin eskulnya.
@@ -121,6 +157,16 @@ Daftar presensi pada detail sesi memuat dua kelompok: **pelatih & ketua** serta 
 - Pelatih dapat mengoreksi kehadiran dirinya dan ketua. Ketua hanya dapat mengisi kehadirannya sendiri saat pelatih berhalangan.
 - Administrator tetap dapat meninjau seluruh isian, tetapi tidak dapat mengubah presensi.
 - Rekap statistik dan laporan tetap menghitung kehadiran anggota; kehadiran pelatih/ketua tersimpan sebagai data pembina pada sesi.
+
+## Peringatan dini kehadiran
+
+Dashboard pelatih menampilkan panel **Peringatan dini kehadiran** yang menandai anggota secara otomatis berdasarkan data presensi yang sudah diisi:
+
+- **Alpa beruntun** — anggota tidak hadir tanpa keterangan pada 3 sesi terakhir berturut-turut.
+- **Kehadiran rendah** — persentase hadir di bawah **75%** setelah minimal 3 catatan presensi.
+- **Tidak aktif** — tidak memiliki status hadir pada 3 sesi terakhir yang sudah diisi.
+
+Setiap peringatan menampilkan alasan, persentase kehadiran, jumlah hadir, dan prioritas. Halaman **Data Anggota** juga menampilkan badge peringatan, filter **Perlu perhatian**, serta kolom “Peringatan Dini” pada ekspor CSV. Ambang dan jumlah sesi dapat disesuaikan di `src/lib/early-warning.ts`.
 
 ## Alur delegasi presensi
 
