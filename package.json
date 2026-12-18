@@ -10,6 +10,7 @@
     "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
     "start": "node --disable-warning=ExperimentalWarning server/index.ts",
     "preview": "node --disable-warning=ExperimentalWarning server/index.ts",
+    "migration:run": "node --disable-warning=ExperimentalWarning scripts/migrate.mjs",
     "lint": "oxlint",
     "typecheck": "tsc -b && tsc -p tsconfig.server.json"
   },

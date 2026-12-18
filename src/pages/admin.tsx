@@ -53,7 +53,7 @@ interface UserFormState {
   password: string
 }
 
-const roleOptions: Role[] = ['admin', 'pelatih', 'ketua']
+const roleOptions: Role[] = ['admin', 'pelatih', 'ketua', 'wakasek']
 
 function needsEskul(role: Role) {
   return role === 'pelatih' || role === 'ketua'

@@ -54,9 +54,12 @@ npm run start    # server Node menyajikan API + dist pada :3001
 Perintah lain:
 
 ```bash
-npm run lint       # Oxlint
-npm run typecheck  # tsc untuk client & server
+npm run lint            # Oxlint
+npm run typecheck       # tsc untuk client & server
+npm run migration:run   # jalankan skema + migrasi + seeding (idempoten)
 ```
+
+`npm run migration:run` dapat dipakai kapan saja; migrasi juga tetap otomatis saat `npm run dev` / `npm run start`.
 
 ## Akun demo (password `simskul123` kecuali admin)
 

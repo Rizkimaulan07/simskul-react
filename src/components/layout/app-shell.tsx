@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { InstallAppMenuItem } from '@/components/layout/install-app-button'
 import { NotificationCenter } from '@/components/layout/notification-center'
 import { Avatar } from '@/components/ui/avatar'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -199,6 +200,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               </li>
             )
           })}
+          <li className="pt-1">
+            <div className="mx-3 border-t border-border/60" />
+          </li>
+          <li>
+            <InstallAppMenuItem />
+          </li>
         </ul>
       </nav>
 

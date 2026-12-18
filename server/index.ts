@@ -10,10 +10,12 @@ import type {
   AttendanceStatus,
   EskulColor,
   Gender,
+  Permit,
   PermitType,
   Role,
   User,
 } from '../src/lib/types.ts'
+import { buildDefaultPermitLetter } from '../src/lib/permit-letter.ts'
 import { WEEKDAY_OPTIONS } from '../src/lib/constants.ts'
 import {
   closeDatabase,
@@ -89,7 +91,13 @@ function parseCookies(header: string | undefined) {
     if (separator === -1) continue
     const name = part.slice(0, separator).trim()
     const value = part.slice(separator + 1).trim()
-    if (name) cookies[name] = decodeURIComponent(value)
+    if (!name) continue
+    // Cookie yang rusak (mis. "%ZZ") tidak boleh membuat seluruh request 500.
+    try {
+      cookies[name] = decodeURIComponent(value)
+    } catch {
+      cookies[name] = value
+    }
   }
   return cookies
 }
@@ -220,7 +228,7 @@ function requirePassword(value: unknown) {
 }
 
 function parseRole(value: unknown): Role {
-  if (value === 'admin' || value === 'pelatih' || value === 'ketua') {
+  if (value === 'admin' || value === 'pelatih' || value === 'ketua' || value === 'wakasek') {
     return value
   }
   throw new HttpError(400, 'Peran pengguna tidak valid.')
@@ -450,6 +458,118 @@ async function syncAssignedUsers(eskulId: string, coachId: string | null, leader
       .prepare('UPDATE users SET eskul_id = ?, updated_at = ? WHERE id = ?')
       .run(eskulId, new Date().toISOString(), leaderId)
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Permit letter helpers                                               */
+/* ------------------------------------------------------------------ */
+
+interface PermitLetterValues {
+  number: string
+  place: string
+  date: string
+  recipient: string
+  subject: string
+  body: string
+  participantCount: number | null
+  attachments: string
+  signerName: string
+  signerRole: string
+  updatedBy: string
+  updatedAt: string
+}
+
+function parsePermitLetter(value: unknown, actorId: string): PermitLetterValues {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new HttpError(400, 'Isi surat izin tidak valid.')
+  }
+  const letter = value as Record<string, unknown>
+  const rawCount = letter.participantCount
+  let participantCount: number | null = null
+  if (rawCount !== undefined && rawCount !== null && rawCount !== '') {
+    const count = Number(rawCount)
+    if (!Number.isInteger(count) || count < 0 || count > 9999) {
+      throw new HttpError(400, 'Jumlah peserta harus berupa angka bulat.')
+    }
+    participantCount = count
+  }
+  return {
+    number: requireText(letter.number, 'Nomor surat', 100),
+    // Tempat surat masih boleh kosong pada draf yang dibuat otomatis.
+    place: optionalText(letter.place, 200) ?? '',
+    date: requireDate(letter.date, 'Tanggal surat'),
+    recipient: requireText(letter.recipient, 'Tujuan surat', 200),
+    subject: requireText(letter.subject, 'Perihal surat', 300),
+    body: requireText(letter.body, 'Isi surat', 10000),
+    participantCount,
+    attachments: optionalText(letter.attachments, 1000) ?? '',
+    signerName: requireText(letter.signerName, 'Nama penanda tangan', 200),
+    signerRole: requireText(letter.signerRole, 'Jabatan penanda tangan', 200),
+    updatedBy: actorId,
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+async function upsertPermitLetter(permitId: string, letter: PermitLetterValues) {
+  await db
+    .prepare(
+      `INSERT INTO permit_letters
+        (permit_id, number, place, letter_date, recipient, subject, body,
+         participant_count, attachments, signer_name, signer_role, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (permit_id) DO UPDATE SET
+         number = excluded.number,
+         place = excluded.place,
+         letter_date = excluded.letter_date,
+         recipient = excluded.recipient,
+         subject = excluded.subject,
+         body = excluded.body,
+         participant_count = excluded.participant_count,
+         attachments = excluded.attachments,
+         signer_name = excluded.signer_name,
+         signer_role = excluded.signer_role,
+         updated_by = excluded.updated_by,
+         updated_at = excluded.updated_at`,
+    )
+    .run(
+      permitId,
+      letter.number,
+      letter.place,
+      letter.date,
+      letter.recipient,
+      letter.subject,
+      letter.body,
+      letter.participantCount,
+      letter.attachments,
+      letter.signerName,
+      letter.signerRole,
+      letter.updatedBy,
+      letter.updatedAt,
+    )
+}
+
+async function defaultPermitLetter(permit: Permit, actorId: string): Promise<PermitLetterValues> {
+  const eskulRow = await db
+    .prepare('SELECT id, name, short_name, leader_id FROM eskul WHERE id = ? LIMIT 1')
+    .get(permit.eskulId) as unknown as
+    | { id: string; name: string; short_name: string; leader_id: string | null }
+    | undefined
+  const leader = eskulRow?.leader_id ? await getUserById(eskulRow.leader_id) : null
+  const memberRow = await db
+    .prepare('SELECT COUNT(*)::int AS total FROM students WHERE eskul_id = ? AND active = 1')
+    .get(permit.eskulId) as unknown as { total: number }
+  const year = permit.createdAt.slice(0, 4)
+  const sequenceRow = await db
+    .prepare('SELECT COUNT(*)::int AS total FROM permits WHERE created_at >= ? AND created_at < ?')
+    .get(`${year}-01-01`, `${Number(year) + 1}-01-01`) as unknown as { total: number }
+  const letter = buildDefaultPermitLetter({
+    permit,
+    eskul: eskulRow ? { name: eskulRow.name, shortName: eskulRow.short_name } : undefined,
+    leader: leader ? { name: leader.name } : undefined,
+    participantCount: memberRow.total,
+    sequence: sequenceRow.total + 1,
+  })
+  return { ...letter, attachments: letter.attachments ?? '', updatedBy: actorId }
 }
 
 /* ------------------------------------------------------------------ */
@@ -766,14 +886,27 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
     try {
       const actor = await requireAuth(req)
       requireRole(actor, ['admin'])
-      const body = await readMultipart(req)
+      let body: Awaited<ReturnType<typeof readMultipart>>
+      try {
+        body = await readMultipart(req)
+      } catch (error) {
+        throw new HttpError(
+          413,
+          error instanceof Error ? error.message : 'Berkas yang diunggah terlalu besar.',
+        )
+      }
       const fileEntry = body.files.find((f) => f.fieldname === 'file')
       if (!fileEntry) throw new HttpError(400, 'File Excel tidak ditemukan.')
       if (fileEntry.data.length > maxBodyBytes) {
         throw new HttpError(413, 'File Excel terlalu besar.')
       }
 
-      const workbook = read(fileEntry.data, { type: 'buffer' })
+      let workbook: ReturnType<typeof read>
+      try {
+        workbook = read(fileEntry.data, { type: 'buffer' })
+      } catch {
+        throw new HttpError(400, 'File Excel tidak valid atau rusak.')
+      }
       const sheet = workbook.Sheets[workbook.SheetNames[0]]
       if (!sheet) throw new HttpError(400, 'File Excel kosong.')
 
@@ -839,14 +972,27 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
     try {
       const actor = await requireAuth(req)
       requireRole(actor, ['admin'])
-      const body = await readMultipart(req)
+      let body: Awaited<ReturnType<typeof readMultipart>>
+      try {
+        body = await readMultipart(req)
+      } catch (error) {
+        throw new HttpError(
+          413,
+          error instanceof Error ? error.message : 'Berkas yang diunggah terlalu besar.',
+        )
+      }
       const fileEntry = body?.files?.find((f) => f.fieldname === 'file')
       if (!fileEntry) throw new HttpError(400, 'File Excel tidak ditemukan.')
       if (fileEntry.data.length > maxBodyBytes) {
         throw new HttpError(413, 'File Excel terlalu besar.')
       }
 
-      const workbook = read(fileEntry.data, { type: 'buffer' })
+      let workbook: ReturnType<typeof read>
+      try {
+        workbook = read(fileEntry.data, { type: 'buffer' })
+      } catch {
+        throw new HttpError(400, 'File Excel tidak valid atau rusak.')
+      }
       const results: Record<string, { status: 'ok' | 'error'; error?: string }[]> = {}
       const summary = { success: 0, error: 0, total: 0 } as { success: number; error: number; total: number }
 
@@ -1551,14 +1697,49 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
     }
     const location = requireText(body.location, 'Lokasi', 200)
     const id = safeId(body.id, 'perm')
+    const startTime = body.startTime === undefined ? '08:00' : requireTime(body.startTime, 'Jam mulai')
+    const endTime = body.endTime === undefined ? '17:00' : requireTime(body.endTime, 'Jam selesai')
     const now = new Date().toISOString()
     await db
       .prepare(
         `INSERT INTO permits
-          (id, eskul_id, type, title, description, start_date, end_date, location, status, created_by, created_at, decided_by, decided_at, decision_note)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'diajukan', ?, ?, NULL, NULL, NULL)`,
+          (id, eskul_id, type, title, description, start_date, end_date, start_time, end_time, location, status, created_by, created_at, decided_by, decided_at, decision_note)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'diajukan', ?, ?, NULL, NULL, NULL)`,
       )
-      .run(id, eskulId, type, title, description, startDate, endDate, location, user.id, now)
+      .run(
+        id,
+        eskulId,
+        type,
+        title,
+        description,
+        startDate,
+        endDate,
+        startTime,
+        endTime,
+        location,
+        user.id,
+        now,
+      )
+    const permit: Permit = {
+      id,
+      eskulId,
+      type,
+      title,
+      description,
+      startDate,
+      endDate,
+      startTime,
+      endTime,
+      location,
+      status: 'diajukan',
+      createdBy: user.id,
+      createdAt: now,
+    }
+    const letter =
+      body.letter === undefined
+        ? await defaultPermitLetter(permit, user.id)
+        : parsePermitLetter(body.letter, user.id)
+    await upsertPermitLetter(id, letter)
     recordActivity(user.id, 'Mengajukan perizinan', `${await eskulName(eskulId)} · ${title}`)
     sendJson(res, 201, {
       permit: {
@@ -1575,6 +1756,27 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         createdAt: now,
       },
     })
+    return
+  }
+
+  const permitLetterMatch = pathname.match(/^\/api\/permits\/([^/]+)\/letter$/)
+  if (method === 'PUT' && permitLetterMatch) {
+    const user = await requireAuth(req)
+    const permitId = decodeURIComponent(permitLetterMatch[1])
+    const permit = await db
+      .prepare('SELECT id, eskul_id, status FROM permits WHERE id = ? LIMIT 1')
+      .get(permitId) as unknown as
+      | { id: string; eskul_id: string; status: string }
+      | undefined
+    if (!permit) throw new HttpError(404, 'Perizinan tidak ditemukan.')
+    assertEskulAccess(user, permit.eskul_id, ['pelatih', 'ketua'])
+    if (permit.status !== 'diajukan') {
+      throw new HttpError(409, 'Surat izin hanya dapat diubah sebelum ada keputusan.')
+    }
+    const body = await readJson(req)
+    await upsertPermitLetter(permitId, parsePermitLetter(body.letter ?? body, user.id))
+    recordActivity(user.id, 'Memperbarui surat izin', `${await eskulName(permit.eskul_id)} · surat izin`)
+    sendJson(res, 200, { ok: true })
     return
   }
 

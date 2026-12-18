@@ -280,6 +280,8 @@ const SCHEMA = `
     description TEXT NOT NULL,
     start_date TEXT NOT NULL,
     end_date TEXT NOT NULL,
+    start_time TEXT NOT NULL DEFAULT '08:00',
+    end_time TEXT NOT NULL DEFAULT '17:00',
     location TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('diajukan', 'disetujui', 'ditolak', 'selesai')),
     created_by TEXT NOT NULL,
@@ -674,6 +676,7 @@ const PERMIT_LETTERS_MIGRATION = '2026-10-29-permit-letters'
 const ACHIEVEMENTS_MIGRATION = '2026-11-15-achievements'
 const EXTRA_ESKUL_MIGRATION = '2026-11-18-extra-eskul'
 const ESKUL_LOGO_MIGRATION = '2026-11-18-eskul-logo'
+const PERMIT_TIMES_MIGRATION = '2026-11-19-permit-times'
 
 const WAKASEK_EMAIL = 'wakasek@simskul.sch.id'
 
@@ -995,6 +998,16 @@ async function migrateEskulLogo() {
   )
 }
 
+/** Keeps the permit start/end times available after a server restart. */
+async function migratePermitTimes() {
+  await runMigration(
+    PERMIT_TIMES_MIGRATION,
+    `ALTER TABLE permits
+       ADD COLUMN IF NOT EXISTS start_time TEXT NOT NULL DEFAULT '08:00',
+       ADD COLUMN IF NOT EXISTS end_time TEXT NOT NULL DEFAULT '17:00';`,
+  )
+}
+
 /**
  * Backfills staff attendance once for databases created before staff
  * attendance existed. Migration markers prevent new coach/ketua assignments
@@ -1048,6 +1061,7 @@ export function ready(): Promise<boolean> {
       await migrateAchievements()
       await migrateExtraEskul()
       await migrateEskulLogo()
+      await migratePermitTimes()
       return seeded
     })().catch((error) => {
       readyPromise = null
@@ -1095,16 +1109,22 @@ export function toPublicUser(row: UserRow): User {
 }
 
 export async function recordActivity(userId: string, action: string, detail: string) {
-  await db
-    .prepare('INSERT INTO activities (id, at, user_id, action, detail) VALUES (?, ?, ?, ?, ?)')
-    .run(`act-${randomUUID()}`, new Date().toISOString(), userId, action, detail)
-  await db
-    .prepare(
-      `DELETE FROM activities WHERE id NOT IN (
-        SELECT id FROM activities ORDER BY at DESC LIMIT 100
-      )`,
-    )
-    .run()
+  // Activity logging must never break the request (or crash the process when a
+  // caller intentionally fire-and-forgets it).
+  try {
+    await db
+      .prepare('INSERT INTO activities (id, at, user_id, action, detail) VALUES (?, ?, ?, ?, ?)')
+      .run(`act-${randomUUID()}`, new Date().toISOString(), userId, action, detail)
+    await db
+      .prepare(
+        `DELETE FROM activities WHERE id NOT IN (
+          SELECT id FROM activities ORDER BY at DESC LIMIT 100
+        )`,
+      )
+      .run()
+  } catch (error) {
+    console.error('[simskul] gagal mencatat aktivitas:', error)
+  }
 }
 
 interface ExecutorLike {
