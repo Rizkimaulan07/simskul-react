@@ -1,18 +1,15 @@
-import { Download, Share2 } from 'lucide-react'
-import { useState } from 'react'
+import { Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Dialog } from '@/components/ui/dialog'
 import { useInstallApp } from '@/lib/install-prompt'
 import { cn } from '@/lib/utils'
 
 function useInstallAction() {
-  const { canInstall, isInstalled, isIOS, install } = useInstallApp()
-  const [showGuide, setShowGuide] = useState(false)
+  const { canInstall, isInstalled, install } = useInstallApp()
 
   const handleClick = async () => {
     if (!canInstall) {
-      setShowGuide(true)
+      toast.info('Pemasangan belum tersedia di browser ini.')
       return
     }
 
@@ -26,62 +23,13 @@ function useInstallAction() {
 
   return {
     isInstalled,
-    isIOS,
-    showGuide,
-    setShowGuide,
     handleClick,
   }
 }
 
-function InstallGuideDialog({
-  open,
-  onOpenChange,
-  isIOS,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  isIOS: boolean
-}) {
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Pasang SIMSKUL di perangkat Anda"
-      description="Ikuti langkah berikut untuk menambahkan SIMSKUL ke layar utama perangkat Anda."
-      size="sm"
-      footer={<Button onClick={() => onOpenChange(false)}>Mengerti</Button>}
-    >
-      <ol className="mt-4 space-y-3 text-sm text-muted-foreground">
-        {isIOS ? (
-          <>
-            <li>1. Buka halaman ini di aplikasi Safari.</li>
-            <li className="flex flex-wrap items-center gap-1.5">
-              2. Ketuk tombol Bagikan <Share2 className="inline size-3.5" /> di bawah layar.
-            </li>
-            <li>3. Pilih “Tambahkan ke Layar Utama”.</li>
-            <li>4. Konfirmasi, lalu ikon SIMSKUL siap dipakai.</li>
-          </>
-        ) : (
-          <>
-            <li>1. Buka menu browser (ikon ⋮ di Chrome Android).</li>
-            <li>2. Pilih “Install app” atau “Tambahkan ke layar utama”.</li>
-            <li>3. Konfirmasi, lalu ikon SIMSKUL siap dipakai.</li>
-          </>
-        )}
-      </ol>
-    </Dialog>
-  )
-}
-
 /** Item "Download Aplikasi" di daftar Menu Utama sidebar. */
 export function InstallAppMenuItem() {
-  const {
-    isInstalled,
-    isIOS,
-    showGuide,
-    setShowGuide,
-    handleClick,
-  } = useInstallAction()
+  const { isInstalled, handleClick } = useInstallAction()
 
   if (isInstalled) return null
 
@@ -99,24 +47,13 @@ export function InstallAppMenuItem() {
         <Download className="size-[18px] text-primary" />
         <span className="flex-1 truncate text-left">Download Aplikasi</span>
       </button>
-      <InstallGuideDialog
-        open={showGuide}
-        onOpenChange={setShowGuide}
-        isIOS={isIOS}
-      />
     </>
   )
 }
 
 /** Tombol ringkas untuk header (opsional). */
 export function InstallAppButton() {
-  const {
-    isInstalled,
-    isIOS,
-    showGuide,
-    setShowGuide,
-    handleClick,
-  } = useInstallAction()
+  const { isInstalled, handleClick } = useInstallAction()
 
   if (isInstalled) return null
 
@@ -132,20 +69,13 @@ export function InstallAppButton() {
         <Download />
         <span className="hidden md:inline">Download App</span>
       </Button>
-      <InstallGuideDialog open={showGuide} onOpenChange={setShowGuide} isIOS={isIOS} />
     </>
   )
 }
 
 /** Banner penuh di bawah header (opsional). */
 export function InstallAppBanner() {
-  const {
-    isInstalled,
-    isIOS,
-    showGuide,
-    setShowGuide,
-    handleClick,
-  } = useInstallAction()
+  const { isInstalled, handleClick } = useInstallAction()
 
   if (isInstalled) return null
 
@@ -169,7 +99,6 @@ export function InstallAppBanner() {
           </Button>
         </div>
       </div>
-      <InstallGuideDialog open={showGuide} onOpenChange={setShowGuide} isIOS={isIOS} />
     </>
   )
 }

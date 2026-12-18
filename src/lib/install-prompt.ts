@@ -16,6 +16,7 @@ interface InstallState {
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null
 let installed = false
+const INSTALLED_STORAGE_KEY = 'simskul-pwa-installed'
 const listeners = new Set<() => void>()
 
 function isStandalone() {
@@ -32,14 +33,34 @@ function isIOSDevice() {
   )
 }
 
+function wasInstalled() {
+  try {
+    return window.localStorage.getItem(INSTALLED_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function markInstalled() {
+  installed = true
+  try {
+    window.localStorage.setItem(INSTALLED_STORAGE_KEY, 'true')
+  } catch {
+    // Keep the in-memory state when persistent storage is unavailable.
+  }
+}
+
 function snapshot(): InstallState {
   if (typeof window === 'undefined') {
     return { canInstall: false, isInstalled: false, isIOS: false }
   }
+  const isStandaloneApp = isStandalone()
+  if (isStandaloneApp) markInstalled()
+  const isInstalled = installed || wasInstalled() || isStandaloneApp
   return {
-    canInstall: deferredPrompt !== null && !installed,
-    isInstalled: installed || isStandalone(),
-    isIOS: isIOSDevice() && !installed && !isStandalone(),
+    canInstall: deferredPrompt !== null && !isInstalled,
+    isInstalled,
+    isIOS: isIOSDevice() && !isInstalled,
   }
 }
 
@@ -56,7 +77,7 @@ if (typeof window !== 'undefined') {
   })
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null
-    installed = true
+    markInstalled()
     emit()
   })
 }
@@ -80,7 +101,7 @@ export function useInstallApp() {
     await deferredPrompt.prompt()
     const choice = await deferredPrompt.userChoice
     if (choice.outcome === 'accepted') {
-      installed = true
+      markInstalled()
       deferredPrompt = null
     }
     emit()
