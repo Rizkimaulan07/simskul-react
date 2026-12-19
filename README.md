@@ -74,6 +74,18 @@ Jika workflow pertama selesai dengan pesan “GitHub Pages belum aktif”, aktif
 
 Perubahan pada mode demo **tidak tersimpan permanen** dan tidak masuk ke database. Untuk aplikasi sungguhan dengan login, presensi, dan data bersama, gunakan deploy Render + Neon di bawah.
 
+## APK Android mode demo (offline)
+
+Butuh file APK yang bisa dibuka kapan saja tanpa Wi-Fi yang sama? Unduh langsung dari HP:
+
+**<https://github.com/Rizkimaulan07/simskul-react/releases/latest/download/SIMSKUL-demo.apk>**
+
+- APK ini membundel mode demo (data contoh + aset aplikasi) di dalam perangkat, jadi bisa dibuka **tanpa server, tanpa Wi-Fi yang sama, bahkan tanpa internet**.
+- Instal di Android dengan mengizinkan **“Instal dari sumber tidak dikenal”** bila diminta.
+- Login demo sama seperti daftar di atas (`admin@simskul.sch.id` / `admin123`).
+- APK dibangun otomatis oleh GitHub Actions ([`build-apk.yml`](.github/workflows/build-apk.yml)) setiap push ke `main`, lalu dipublikasikan ke tag rilis `demo-apk`.
+- Build lokal: `npm run apk:sync` lalu `cd android && ./gradlew assembleDebug` (butuh JDK 21 + Android SDK; `npm run build:demo` saja untuk build web demo).
+
 ## Deploy gratis
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Rizkimaulan07/simskul-react)
