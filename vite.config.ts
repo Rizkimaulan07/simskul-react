@@ -14,6 +14,9 @@ export default defineConfig({
     },
   },
   server: {
+    // Dengarkan di semua antarmuka Wi-Fi agar bisa dibuka dari HP:
+    // http://<IP-komputer>:5173
+    host: true,
     proxy: {
       '/api': {
         target: 'http://localhost:3001',

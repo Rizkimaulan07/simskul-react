@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { useCallback, useEffect, useState } from 'react'
 
 interface BeforeInstallPromptEvent extends Event {
@@ -21,6 +22,7 @@ const listeners = new Set<() => void>()
 
 function isStandalone() {
   return (
+    Capacitor.isNativePlatform() ||
     window.matchMedia('(display-mode: standalone)').matches ||
     (window.navigator as Navigator & { standalone?: boolean }).standalone === true
   )

@@ -8,6 +8,8 @@
     "dev:web": "vite",
     "dev:api": "node --disable-warning=ExperimentalWarning --watch server/index.ts",
     "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
+    "build:demo": "node scripts/build-demo.mjs",
+    "apk:sync": "npm run build:demo && cap sync android",
     "start": "node --disable-warning=ExperimentalWarning server/index.ts",
     "preview": "node --disable-warning=ExperimentalWarning server/index.ts",
     "migration:run": "node --disable-warning=ExperimentalWarning scripts/migrate.mjs",
@@ -15,6 +17,8 @@
     "typecheck": "tsc -b && tsc -p tsconfig.server.json"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "form-data": "^4.0.6",
@@ -30,6 +34,9 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.7.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.19.2",
     "@types/pg": "^8.23.1",

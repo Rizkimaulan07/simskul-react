@@ -1,0 +1,86 @@
+name: Build APK Demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'assets/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'capacitor.config.ts'
+      - 'scripts/build-demo.mjs'
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-demo
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: npm
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform & build tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+
+      - name: Build demo web & sync Capacitor
+        run: npm run apk:sync
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Siapkan file APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk SIMSKUL-demo.apk
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SIMSKUL-demo-apk
+          path: SIMSKUL-demo.apk
+          if-no-files-found: error
+
+      - name: Publikasikan ke Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: demo-apk
+          name: SIMSKUL Demo APK
+          body: |
+            APK **SIMSKUL mode demo** — data contoh dimuat langsung di perangkat.
+
+            - Bisa dibuka tanpa Wi-Fi yang sama, bahkan tanpa internet.
+            - Unduh `SIMSKUL-demo.apk` di bawah, lalu instal di Android (izinkan "Instal dari sumber tidak dikenal" bila diminta).
+            - Login demo: `admin@simskul.sch.id` / `admin123`.
+          files: SIMSKUL-demo.apk
+          make_latest: true
